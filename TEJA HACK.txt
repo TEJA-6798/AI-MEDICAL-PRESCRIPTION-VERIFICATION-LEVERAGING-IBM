@@ -1,0 +1,71 @@
+    
+   if tokenizer.pad_token is None:
+    tokenizer.pad_token = tokenizer.eos_token
+def verify_prescription(prescription_text, patient_info=""):
+    if not prescription_text.strip():
+        return "❌ Please enter prescription text."
+    
+    prompt = f"""<|system|>
+You are a medical AI assistant. Analyze this prescription for:
+1. Drug interactions
+2. Dosage appropriateness 
+3. Missing information
+4. Safety concerns
+5. Standard compliance
+Provide structured analysis with recommendations.
+<|user|>
+Prescription: {prescription_text}
+Patient Info: {patient_info}
+<|assistant|>"""
+    inputs = tokenizer(
+  inputs = tokenizer(
+        prompt,
+        return_tensors="pt",
+        truncation=True,
+        max_length=1024,
+        padding=True
+    )
+    
+    with torch.no_grad():
+        outputs = model.generate(
+            **inputs,
+            max_new_tokens=400,
+            temperature=0.7,
+            do_sample=True,
+            top_p=0.9,
+            pad_token_id=tokenizer.eos_token_id
+        )
+    
+    response = tokenizer.decode(
+        outputs[0][inputs['input_ids'].shape[1]:],
+        skip_special_tokens=True
+    )
+    
+    return f"## 🔍 Prescription Analysis\n\n{response}\n\n⚠️ **Disclaimer**: For informational purposes only. Consult healthcare professionals."
+# Gradio UI
+with gr.Blocks(title="Medical Prescription Verification") as app:
+    gr.Markdown("# 🏥 Medical Prescription Verification AI")
+    
+    with gr.Row():
+        with gr.Column():
+            prescription_input = gr.Textbox(
+                label="Prescription Text",
+                placeholder="Enter prescription details...",
+                lines=6
+            )
+            patient_input = gr.Textbox(
+                label="Patient Information (Optional)",
+                placeholder="Age, conditions, allergies...",
+                lines=3
+            )
+verify_btn = gr.Button("🔍 Verify Prescription", variant="primary")
+        
+        with gr.Column():
+            output = gr.Markdown(label="Analysis Results")
+    
+    verify_btn.click(
+        verify_prescription,
+        inputs=[prescription_input, patient_input],
+        outputs=output
+    )
+app.launch(share=True)
